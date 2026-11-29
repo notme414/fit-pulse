@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#09090b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Pulse — Running & Tracking</title>
+    
+    <!-- PWA Манифест -->
+    <link rel="manifest" href="manifest.json">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Manrope:wght@400;600;800&family=Oswald:wght@400;600&family=Playfair+Display:ital,wght@0,600;1,600&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg: #09090b;
+            --panel: #18181b;
+            --text: #f4f4f5;
+            --text-muted: #a1a1aa;
+            --accent: #3b82f6;
+            --border: #27272a;
+            --font-main: 'Inter', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            font-family: var(--font-main);
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .header {
+            background: var(--panel);
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            z-index: 10;
+        }
+        .header h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
+        .header h1 svg { width: 24px; height: 24px; fill: var(--accent); }
+        .badge { background: rgba(255,255,255,0.05); color: var(--text-muted); font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border); cursor: pointer; transition: background 0.2s;}
+        .badge:hover { background: rgba(255,255,255,0.1); }
+
+        #map-container { flex: 1; position: relative; width: 100%; background: #000; }
+        #map { width: 100%; height: 100%; z-index: 1; }
+        .leaflet-layer { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(1.2); }
+
+        .loading {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(24, 24, 27, 0.9); padding: 12px 24px; border-radius: 30px; backdrop-filter: blur(8px);
+            font-size: 14px; font-weight: 600; z-index: 1000; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border: 1px solid var(--border);
+        }
+        .loading.visible { display: flex; align-items: center; gap: 8px; }
+
+        .panel {
+            background: var(--panel); border-top: 1px solid var(--border);
+            padding: 16px 20px; flex-shrink: 0; z-index: 10;
+            padding-bottom: max(16px, env(safe-area-inset-bottom));
+            transition: max-height 0.3s ease;
+            max-height: 65vh; overflow-y: auto;
+        }
+
+        .tabs { display: flex; background: #000; border-radius: 12px; padding: 4px; margin-bottom: 16px; border: 1px solid var(--border); }
+        .tab { flex: 1; text-align: center; padding: 10px; font-size: 14px; font-weight: 600; color: var(--text-muted); border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+        .tab.active { background: var(--border); color: var(--text); box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+
+        .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .stat-card { background: #000; border-radius: 14px; padding: 14px 10px; text-align: center; border: 1px solid var(--border); }
+        .stat-card .value { font-size: 26px; font-weight: 800; line-height: 1; margin-bottom: 6px; font-family: 'Manrope', sans-serif;}
+        .stat-card .label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 1px;}
+
+        .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+        .input-group label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .input-group input, .input-group select {
+            width: 100%; background: #000; border: 1px solid var(--border);
+            border-radius: 10px; padding: 12px; color: var(--text); font-size: 16px; outline: none; font-family: var(--font-main);
+            -webkit-appearance: none;
+        }
+
+        .mode-content { display: none; }
+        .mode-content.active { display: block; }
+
+        .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+        .btn {
+            padding: 14px; border: none; border-radius: 12px; font-size: 14px; font-weight: 600;
+            cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; transition: opacity 0.1s; font-family: var(--font-main);
+        }
+        .btn:active { opacity: 0.7; }
+        .btn-primary { background: var(--accent); color: #fff; font-size: 16px; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3); }
+        .btn-secondary { background: #000; color: var(--text); border: 1px solid var(--border); }
+        .btn-danger { background: #271414; color: #ef4444; border: 1px solid #451a1a; }
+        .btn-full { grid-column: span 2; }
+
+        /* --- ОТЧЕТ --- */
+        .report-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 2000; display: flex; flex-direction: column;
+            transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            overflow-y: auto; 
+            --r-bg: #fff; --r-panel: #fff; --r-text: #000; --r-text-muted: #888;
+            --r-border: #eee; --r-accent: #3b82f6;
+            --r-load-low: #22c55e; --r-load-med: #eab308; --r-load-high: #ef4444;
+            background: var(--r-bg);
+        }
+        .report-modal.open { transform: translateY(0); }
+
+        .report-header {
+            padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;
+            position: sticky; top: 0; z-index: 10;
+            background: var(--r-panel); color: var(--r-text);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        .back-btn { font-size: 24px; cursor: pointer; line-height: 1; color: var(--r-text); padding: 4px; }
+        .report-date { font-size: 16px; font-weight: 600; color: var(--r-text); }
+        .theme-btn { font-size: 22px; cursor: pointer; color: var(--r-text); opacity: 0.7; padding: 6px; border-radius: 50%; transition: background 0.2s, opacity 0.2s; }
+        .theme-btn:hover { opacity: 1; background: rgba(128,128,128,0.1); }
+        
+        .theme-picker {
+            position: absolute; top: 60px; right: 16px; background: var(--r-panel);
+            border: 1px solid var(--r-border); border-radius: 16px; padding: 8px; z-index: 20;
+            display: none; flex-direction: column; gap: 4px; box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            min-width: 220px; backdrop-filter: blur(10px);
+            max-height: 300px; overflow-y: auto;
+        }
+        .theme-picker.visible { display: flex; animation: fadeIn 0.2s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .theme-option {
+            padding: 12px 16px; border-radius: 10px; cursor: pointer; font-size: 14px;
+            font-weight: 600; color: var(--r-text); display: flex; align-items: center; gap: 12px;
+            transition: background 0.1s;
+        }
+        .theme-option:hover { background: rgba(128,128,128,0.1); }
+        .theme-option.active { background: rgba(128,128,128,0.15); }
+        .theme-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+
+        .report-map-container { width: 100%; height: 240px; background: #e5e5e5; position: relative; transition: background 0.3s; z-index: 1; }
+        #reportMap { width: 100%; height: 100%; }
+        .map-dark .leaflet-layer { filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(1.2); }
+        .map-light .leaflet-layer { filter: grayscale(0.2) contrast(1.1); }
+
+        .report-content { flex: 1; display: flex; flex-direction: column; position: relative; z-index: 2; }
+
+        .report-stats { display: flex; justify-content: space-between; padding: 20px; background: var(--r-panel); }
+        .report-stat { text-align: center; flex: 1; }
+        .report-stat .val { font-size: 28px; font-weight: 800; color: var(--r-text); font-family: 'Manrope', sans-serif; }
+        .report-stat .lbl { font-size: 12px; color: var(--r-text-muted); margin-top: 4px; font-weight: 500; }
+        
+        .report-details { padding: 20px; display: flex; flex-direction: column; gap: 16px; background: var(--r-panel); }
+        .detail-row { display: flex; justify-content: space-between; align-items: center; }
+        .detail-row .lbl-group { font-size: 13px; font-weight: 600; color: var(--r-text-muted); display: flex; align-items: center; gap: 8px; }
+        .detail-row .icon { font-size: 16px; }
+        .detail-row .val-group { font-size: 16px; font-weight: 700; color: var(--r-text); }
+        
+        .load-container { margin-top: 10px; }
+        .load-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--r-text-muted); font-weight: 600; margin-bottom: 6px; }
+        .load-bar-container { display: flex; gap: 2px; height: 8px; width: 100%; border-radius: 4px; overflow: hidden; background: rgba(128,128,128,0.2); }
+        .load-bar { flex: 1; transition: flex 0.5s ease; }
+        .load-bar.low { background: var(--r-load-low); }
+        .load-bar.med { background: var(--r-load-med); }
+        .load-bar.high { background: var(--r-load-high); }
+
+        .report-bottom-nav {
+            margin-top: auto; padding: 16px; border-top: 1px solid var(--r-border);
+            display: flex; justify-content: space-around; background: var(--r-panel);
+            padding-bottom: max(16px, env(safe-area-inset-bottom)); transition: background 0.3s, border-color 0.3s;
+        }
+        .nav-item { font-size: 24px; color: var(--r-text-muted); cursor: pointer; transition: color 0.2s; }
+        .nav-item.active { color: var(--r-accent); }
+
+        /* ТЕМЫ ОТЧЕТА */
+        /* 1. STRAVA */
+        .theme-strava { --r-bg: #121212; --r-panel: #1e1e1e; --r-text: #ffffff; --r-text-muted: #888; --r-border: #333; --r-accent: #fc5200; --r-load-low: #00e5ff; --r-load-med: #ffea00; --r-load-high: #ff3d00; background: var(--r-bg); font-family: 'JetBrains Mono', monospace; }
+        .theme-strava .report-header { border-bottom: 1px solid var(--r-border); }
+        .theme-strava .report-date { font-family: 'Inter', sans-serif; }
+        .theme-strava .report-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 20px 0; border-radius: 16px; margin: 16px 16px 0; border: 1px solid var(--r-border); background: #18181b; }
+        .theme-strava .report-stat { text-align: center; border-right: 1px solid var(--r-border); }
+        .theme-strava .report-stat:last-child { border-right: none; }
+        .theme-strava .report-stat .val { color: var(--r-accent); font-size: 28px; }
+        .theme-strava .report-stat .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+        .theme-strava .report-details { background: transparent; gap: 8px; padding: 16px; }
+        .theme-strava .detail-row { padding: 14px 16px; background: #18181b; border-radius: 10px; border: 1px solid var(--r-border); }
+        .theme-strava .detail-row .lbl-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .theme-strava .detail-row .icon { color: var(--r-accent); }
+        .theme-strava .detail-row .val-group { font-size: 14px; }
+        .theme-strava .load-container { padding: 0 16px 16px; }
+        .theme-strava .load-bar-container { height: 6px; border-radius: 0; }
+
+        /* 2. APPLE FITNESS */
+        .theme-apple { --r-bg: #f2f2f7; --r-panel: #ffffff; --r-text: #000; --r-text-muted: #8e8e93; --r-border: #e5e5ea; --r-accent: #ff2d55; --r-load-low: #34c759; --r-load-med: #ffcc00; --r-load-high: #ff3b30; background: var(--r-bg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .theme-apple .report-header { background: transparent; border-bottom: none; position: absolute; width: 100%; top: 0; text-shadow: 0 1px 3px rgba(255,255,255,0.8); }
+        .theme-apple .report-map-container { border-radius: 0 0 32px 32px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .theme-apple .report-stats { display: flex; justify-content: space-between; padding: 30px 24px 20px; background: #ffffff; margin: -20px 16px 16px; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); position: relative; z-index: 2; }
+        .theme-apple .report-stat .val { font-size: 30px; letter-spacing: -1px; }
+        .theme-apple .report-stat .lbl { font-size: 11px; font-weight: 500; }
+        .theme-apple .report-details { padding: 20px 24px; background: #ffffff; margin: 0 16px 16px; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); gap: 0; }
+        .theme-apple .detail-row { padding: 16px 0; border-bottom: 1px solid var(--r-border); }
+        .theme-apple .detail-row:last-child { border-bottom: none; }
+        .theme-apple .detail-row .lbl-group { font-size: 15px; font-weight: 500; }
+        .theme-apple .detail-row .icon { color: var(--r-accent); }
+        .theme-apple .detail-row .val-group { font-size: 16px; font-weight: 600; }
+        .theme-apple .load-container { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--r-border); }
+        .theme-apple .load-label { font-size: 13px; font-weight: 500; }
+        .theme-apple .load-bar-container { height: 10px; border-radius: 5px; }
+
+        /* 3. GARMIN */
+        .theme-garmin { --r-bg: #2b2b2b; --r-panel: #333333; --r-text: #e0e0e0; --r-text-muted: #999; --r-border: #444; --r-accent: #00b0ff; --r-load-low: #00e676; --r-load-med: #ffc400; --r-load-high: #ff1744; background: var(--r-bg); font-family: 'Inter', sans-serif; }
+        .theme-garmin .report-header { border-bottom: 2px solid var(--r-accent); }
+        .theme-garmin .report-stats { display: flex; flex-direction: column; gap: 0; padding: 0; background: transparent; border-bottom: 2px solid var(--r-border); }
+        .theme-garmin .report-stat { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--r-border); }
+        .theme-garmin .report-stat:last-child { border-bottom: none; }
+        .theme-garmin .report-stat .val { font-size: 24px; color: var(--r-accent); font-family: 'JetBrains Mono', monospace; }
+        .theme-garmin .report-stat .lbl { font-size: 14px; font-weight: 600; text-transform: uppercase; order: -1; }
+        .theme-garmin .report-details { padding: 0; gap: 0; background: transparent; }
+        .theme-garmin .detail-row { padding: 12px 20px; border-bottom: 1px solid var(--r-border); background: var(--r-panel); }
+        .theme-garmin .detail-row .lbl-group { font-size: 13px; text-transform: uppercase; }
+        .theme-garmin .detail-row .icon { display: none; }
+        .theme-garmin .detail-row .val-group { font-family: 'JetBrains Mono', monospace; }
+        .theme-garmin .load-container { padding: 20px; background: var(--r-panel); border-bottom: 1px solid var(--r-border); }
+        .theme-garmin .load-label { text-transform: uppercase; font-size: 11px; }
+        .theme-garmin .load-bar-container { height: 4px; border-radius: 0; }
+
+        /* 4. NIKE RUN CLUB */
+        .theme-nike { --r-bg: #000; --r-panel: #111; --r-text: #fff; --r-text-muted: #666; --r-border: #222; --r-accent: #ccff00; --r-load-low: #ccff00; --r-load-med: #fff; --r-load-high: #ff0000; background: var(--r-bg); font-family: 'Oswald', sans-serif; text-transform: uppercase; }
+        .theme-nike .report-header { border-bottom: 1px solid var(--r-border); font-family: 'Inter', sans-serif; text-transform: none; }
+        .theme-nike .report-stats { display: grid; grid-template-columns: 1fr 1fr; padding: 20px; gap: 20px; }
+        .theme-nike .report-stat:first-child { grid-column: span 2; border-bottom: 2px solid var(--r-accent); padding-bottom: 20px; }
+        .theme-nike .report-stat .val { font-size: 48px; color: var(--r-accent); line-height: 0.9; }
+        .theme-nike .report-stat .lbl { font-size: 12px; color: var(--r-text-muted); margin-top: 8px; letter-spacing: 2px; }
+        .theme-nike .report-details { padding: 0 20px 20px; gap: 20px; }
+        .theme-nike .detail-row { border-left: 3px solid var(--r-accent); padding-left: 12px; }
+        .theme-nike .detail-row .lbl-group { font-size: 12px; color: var(--r-text); letter-spacing: 1px; }
+        .theme-nike .detail-row .icon { display: none; }
+        .theme-nike .detail-row .val-group { font-size: 20px; color: var(--r-accent); }
+        .theme-nike .load-container { padding: 0 20px 20px; }
+        .theme-nike .load-label { font-size: 11px; letter-spacing: 1px; }
+        .theme-nike .load-bar-container { height: 2px; background: #222; }
+
+        /* 5. ADIDAS */
+        .theme-adidas { --r-bg: #f6f6f6; --r-panel: #fff; --r-text: #000; --r-text-muted: #777; --r-border: #ddd; --r-accent: #000; --r-load-low: #000; --r-load-med: #888; --r-load-high: #ccc; background: var(--r-bg); font-family: 'Inter', sans-serif; }
+        .theme-adidas .report-header { border-bottom: 1px solid var(--r-border); }
+        .theme-adidas .report-stats { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-bottom: 1px solid var(--r-border); background: transparent; }
+        .theme-adidas .report-stat { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #000; padding-bottom: 10px; }
+        .theme-adidas .report-stat .val { font-size: 36px; font-weight: 300; letter-spacing: -1px; }
+        .theme-adidas .report-stat .lbl { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+        .theme-adidas .report-details { padding: 20px; gap: 16px; background: transparent; }
+        .theme-adidas .detail-row .lbl-group { font-size: 13px; text-transform: uppercase; font-weight: 700; }
+        .theme-adidas .detail-row .icon { display: none; }
+        .theme-adidas .detail-row .val-group { font-weight: 300; font-size: 18px; }
+        .theme-adidas .load-container { padding: 0 20px 20px; }
+        .theme-adidas .load-label { text-transform: uppercase; font-weight: 700; font-size: 11px; }
+        .theme-adidas .load-bar-container { height: 2px; background: #ddd; border-radius: 0; }
+
+        /* 6. WHOOP */
+        .theme-whoop { --r-bg: #0a0a0a; --r-panel: #121212; --r-text: #fff; --r-text-muted: #555; --r-border: #222; --r-accent: #00ff88; --r-load-low: #00ff88; --r-load-med: #ffb300; --r-load-high: #ff3d00; background: var(--r-bg); font-family: 'Roboto Condensed', sans-serif; }
+        .theme-whoop .report-header { border-bottom: none; }
+        .theme-whoop .report-stats { display: flex; justify-content: space-between; padding: 20px; background: var(--r-panel); border-radius: 20px; margin: 16px; border: 1px solid var(--r-border); }
+        .theme-whoop .report-stat .val { font-size: 32px; color: var(--r-accent); }
+        .theme-whoop .report-stat .lbl { font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+        .theme-whoop .report-details { padding: 0 16px 16px; gap: 12px; background: transparent; }
+        .theme-whoop .detail-row { padding: 16px; background: var(--r-panel); border-radius: 16px; border: 1px solid var(--r-border); }
+        .theme-whoop .detail-row .lbl-group { font-size: 14px; font-weight: 700; letter-spacing: 0.5px; }
+        .theme-whoop .detail-row .icon { color: var(--r-accent); }
+        .theme-whoop .detail-row .val-group { font-size: 18px; color: var(--r-accent); }
+        .theme-whoop .load-container { padding: 0 16px 16px; }
+        .theme-whoop .load-label { font-size: 13px; font-weight: 700; }
+        .theme-whoop .load-bar-container { height: 8px; border-radius: 4px; background: #222; }
+
+        /* 7. PELOTON */
+        .theme-peloton { --r-bg: #111; --r-panel: #181818; --r-text: #fff; --r-text-muted: #888; --r-border: #333; --r-accent: #df1c44; --r-load-low: #00a8e8; --r-load-med: #df1c44; --r-load-high: #ff4d4d; background: var(--r-bg); font-family: 'Inter', sans-serif; }
+        .theme-peloton .report-header { border-bottom: 1px solid var(--r-border); }
+        .theme-peloton .report-stats { display: flex; flex-direction: column; padding: 20px; gap: 10px; background: var(--r-panel); margin: 16px; border-radius: 12px; border: 1px solid var(--r-border); }
+        .theme-peloton .report-stat { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--r-border); padding-bottom: 10px; }
+        .theme-peloton .report-stat:last-child { border-bottom: none; padding-bottom: 0; }
+        .theme-peloton .report-stat .val { font-size: 28px; color: var(--r-accent); }
+        .theme-peloton .report-stat .lbl { font-size: 12px; font-weight: 700; text-transform: uppercase; order: -1; }
+        .theme-peloton .report-details { padding: 16px; gap: 8px; background: transparent; }
+        .theme-peloton .detail-row { padding: 12px 16px; background: var(--r-panel); border-radius: 8px; }
+        .theme-peloton .detail-row .lbl-group { font-size: 12px; font-weight: 600; }
+        .theme-peloton .detail-row .icon { color: var(--r-accent); }
+        .theme-peloton .detail-row .val-group { font-size: 14px; }
+        .theme-peloton .load-container { padding: 0 16px 16px; }
+        .theme-peloton .load-label { font-size: 11px; font-weight: 700; text-transform: uppercase; }
+        .theme-peloton .load-bar-container { height: 6px; border-radius: 3px; }
+
+        /* 8. LUXURY GOLD */
+        .theme-luxury { --r-bg: #1a1a1a; --r-panel: #222; --r-text: #d4af37; --r-text-muted: #888; --r-border: #444; --r-accent: #d4af37; --r-load-low: #d4af37; --r-load-med: #8a6d1f; --r-load-high: #4a3b10; background: var(--r-bg); font-family: 'Playfair Display', serif; }
+        .theme-luxury .report-header { border-bottom: 1px solid var(--r-border); }
+        .theme-luxury .report-date { font-family: 'Inter', sans-serif; color: #fff; }
+        .theme-luxury .report-stats { display: flex; flex-direction: column; gap: 20px; padding: 30px; text-align: center; border-bottom: 1px solid var(--r-border); background: transparent; }
+        .theme-luxury .report-stat .val { font-size: 42px; color: #fff; font-style: italic; }
+        .theme-luxury .report-stat .lbl { font-size: 14px; font-family: 'Inter', sans-serif; color: var(--r-text-muted); text-transform: uppercase; letter-spacing: 2px; }
+        .theme-luxury .report-details { padding: 30px; gap: 16px; background: transparent; }
+        .theme-luxury .detail-row { border-bottom: 1px solid var(--r-border); padding-bottom: 16px; }
+        .theme-luxury .detail-row .lbl-group { font-family: 'Inter', sans-serif; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+        .theme-luxury .detail-row .icon { display: none; }
+        .theme-luxury .detail-row .val-group { font-size: 22px; color: #fff; }
+        .theme-luxury .load-container { padding: 0 30px 30px; }
+        .theme-luxury .load-label { font-family: 'Inter', sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+        .theme-luxury .load-bar-container { height: 2px; background: #333; }
+
+        /* 9. RETRO PAPER */
+        .theme-retro { --r-bg: #e8e2d5; --r-panel: #e8e2d5; --r-text: #2c2c2c; --r-text-muted: #6b6b6b; --r-border: #2c2c2c; --r-accent: #d65b38; --r-load-low: #4a7c59; --r-load-med: #d65b38; --r-load-high: #2c2c2c; background: var(--r-bg); font-family: 'Courier New', monospace; }
+        .theme-retro .report-header { border-bottom: 2px dashed var(--r-border); }
+        .theme-retro .report-stats { display: flex; flex-direction: column; gap: 16px; padding: 20px; background: transparent; border-bottom: 2px dashed var(--r-border); }
+        .theme-retro .report-stat { display: flex; justify-content: space-between; align-items: baseline; }
+        .theme-retro .report-stat .val { font-size: 32px; font-weight: 700; color: var(--r-accent); }
+        .theme-retro .report-stat .lbl { font-size: 14px; font-weight: 700; text-transform: uppercase; }
+        .theme-retro .report-details { padding: 20px; gap: 14px; background: transparent; }
+        .theme-retro .detail-row { border-bottom: 1px dotted var(--r-border); padding-bottom: 10px; }
+        .theme-retro .detail-row .lbl-group { font-size: 13px; font-weight: 700; text-transform: uppercase; }
+        .theme-retro .detail-row .icon { display: none; }
+        .theme-retro .detail-row .val-group { font-size: 16px; font-weight: 700; }
+        .theme-retro .load-container { padding: 0 20px 20px; }
+        .theme-retro .load-label { font-size: 12px; font-weight: 700; text-transform: uppercase; }
+        .theme-retro .load-bar-container { height: 6px; border-radius: 0; border: 1px solid #2c2c2c; }
+
+        /* 10. CYBERPUNK */
+        .theme-cyber { --r-bg: #0b0c10; --r-panel: #1f2833; --r-text: #66fcf1; --r-text-muted: #45a29e; --r-border: #45a29e; --r-accent: #f39c12; --r-load-low: #66fcf1; --r-load-med: #f39c12; --r-load-high: #e74c3c; background: var(--r-bg); font-family: 'JetBrains Mono', monospace; }
+        .theme-cyber .report-header { border-bottom: 2px solid var(--r-accent); background: #000; }
+        .theme-cyber .report-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 20px; background: transparent; }
+        .theme-cyber .report-stat { border: 1px solid var(--r-border); padding: 10px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); background: #000; }
+        .theme-cyber .report-stat .val { font-size: 24px; color: var(--r-accent); text-shadow: 0 0 5px var(--r-accent); }
+        .theme-cyber .report-stat .lbl { font-size: 10px; color: var(--r-text); text-transform: uppercase; }
+        .theme-cyber .report-details { padding: 20px; gap: 12px; background: transparent; }
+        .theme-cyber .detail-row { border-left: 4px solid var(--r-accent); padding-left: 12px; background: linear-gradient(90deg, rgba(243,156,18,0.1) 0%, transparent 100%); padding: 10px; }
+        .theme-cyber .detail-row .lbl-group { font-size: 12px; text-transform: uppercase; color: var(--r-text); }
+        .theme-cyber .detail-row .icon { display: none; }
+        .theme-cyber .detail-row .val-group { color: #fff; font-size: 16px; }
+        .theme-cyber .load-container { padding: 0 20px 20px; }
+        .theme-cyber .load-label { font-size: 11px; text-transform: uppercase; color: var(--r-text); }
+        .theme-cyber .load-bar-container { height: 4px; border-radius: 0; background: #000; border: 1px solid var(--r-border); }
+
+        /* --- ИСТОРИЯ --- */
+        .history-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg); z-index: 3000; display: flex; flex-direction: column;
+            transform: translateX(100%); transition: transform 0.3s ease;
+        }
+        .history-modal.open { transform: translateX(0); }
+        .history-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 16px; background: var(--panel); }
+        .history-list { padding: 16px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .history-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; cursor: pointer; transition: transform 0.1s; }
+        .history-card:active { transform: scale(0.98); }
+        .history-card .date { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+        .history-card .stats { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
+        .history-card .stats span { display: flex; flex-direction: column; gap: 4px; }
+        .history-card .stats b { font-size: 18px; color: var(--text); }
+        .history-card .stats i { font-size: 10px; color: var(--text-muted); font-style: normal; text-transform: uppercase; }
+        .empty-history { text-align: center; color: var(--text-muted); margin-top: 40px; font-size: 14px; }
+
+        @media (min-width: 768px) {
+            body { flex-direction: row; }
+            .panel { width: 420px; height: 100vh; border-left: 1px solid var(--border); border-top: none; }
+            .report-modal { width: 420px; left: auto; right: 0; box-shadow: -10px 0 40px rgba(0,0,0,0.3); }
+            .history-modal { width: 420px; left: auto; right: 0; box-shadow: -10px 0 40px rgba(0,0,0,0.3); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5c-2.5 0-4.5-2-4.5-4.5s2-4.5 4.5-4.5c1.4 0 2.6.6 3.4 1.6L12 10.5v4l2.4 1.4c-.8 1-2 1.6-3.4 1.6z"/></svg>
+        PULSE
+    </h1>
+    <span class="badge" onclick="openHistory()">📂 История</span>
+</div>
+
+<div id="map-container">
+    <div id="map"></div>
+    <div class="loading" id="loading"><span>⏳</span> Синхронизация…</div>
+</div>
+
+<div class="panel">
+    <div class="tabs">
+        <div class="tab active" onclick="switchMode('free')">Свободный бег</div>
+        <div class="tab" onclick="switchMode('stadium')">Стадион</div>
+    </div>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="value" id="distValue">0.00</div>
+            <div class="label">Дистанция (км)</div>
+        </div>
+        <div class="stat-card">
+            <div class="value" id="timeValue">0:00</div>
+            <div class="label">Время</div>
+        </div>
+        <div class="stat-card">
+            <div class="value" id="paceValue">--:--</div>
+            <div class="label">Темп</div>
+        </div>
+    </div>
+
+    <div class="input-row">
+        <div class="input-group">
+            <label>Дата и время</label>
+            <input type="datetime-local" id="startTime">
+        </div>
+        <div class="input-group">
+            <label>Ходьба (%)</label>
+            <input type="number" id="walkPercent" value="20" min="0" max="100" step="5">
+        </div>
+    </div>
+
+    <div class="input-row">
+        <div class="input-group" style="grid-column: span 2;">
+            <label>Свой темп бега (мин:сек)</label>
+            <input type="text" id="manualPaceInput" placeholder="Например: 5:45" style="text-align: center;">
+        </div>
+    </div>
+
+    <div class="mode-content active" id="mode-free">
+        <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px; text-align:center;">Кликайте по карте, чтобы задать точки маршрута.</p>
+        <div class="btn-row">
+            <button class="btn btn-primary btn-full" onclick="buildFreeRoute()">Построить маршрут</button>
+            <button class="btn btn-secondary" onclick="undoPoint()">Отменить точку</button>
+            <button class="btn btn-danger" onclick="clearAll()">Сбросить</button>
+        </div>
+    </div>
+
+    <div class="mode-content" id="mode-stadium">
+        <div id="stadium-auto-controls">
+            <div class="input-row">
+                <div class="input-group">
+                    <label>Форма</label>
+                    <select id="stadiumShape">
+                        <option value="oval">Овал</option>
+                        <option value="circle">Круг</option>
+                        <option value="square">Квадрат</option>
+                        <option value="rect">Прямоугольник</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Длина (м)</label>
+                    <select id="stadiumLength">
+                        <option value="400">400 м</option>
+                        <option value="333">333 м</option>
+                        <option value="250">250 м</option>
+                        <option value="200">200 м</option>
+                    </select>
+                </div>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px; text-align:center;">Кликните по центру стадиона на карте.</p>
+            <div class="btn-row">
+                <button class="btn btn-primary btn-full" onclick="setStadiumMode('auto')">Построить фигуру</button>
+            </div>
+        </div>
+
+        <div id="stadium-manual-controls" style="display: none;">
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px; text-align:center;">Кликайте по контуру реальной дорожки на карте.</p>
+            <div class="btn-row">
+                <button class="btn btn-primary btn-full" onclick="finishManualStadium()">Завершить</button>
+                <button class="btn btn-secondary" onclick="undoStadiumPoint()">Убрать</button>
+                <button class="btn btn-danger" onclick="clearAll()">Сброс</button>
+            </div>
+        </div>
+
+        <button class="btn btn-secondary btn-full" id="toggle-manual-btn" onclick="toggleStadiumInput()" style="margin-top: 8px;">Нарисовать вручную</button>
+
+        <div class="input-row" style="margin-top: 14px;">
+            <div class="input-group" style="grid-column: span 2;">
+                <label>Количество кругов</label>
+                <input type="number" id="stadiumLaps" value="10" min="1" max="100">
+            </div>
+        </div>
+    </div>
+
+    <div class="btn-row" style="margin-top: 10px;">
+        <button class="btn btn-secondary btn-full" onclick="openReport()">Сформировать отчет</button>
+    </div>
+</div>
+
+<!-- ЭКРАН ОТЧЕТА -->
+<div class="report-modal theme-strava" id="reportModal">
+    <div class="report-header">
+        <div class="header-left">
+            <div class="back-btn" onclick="closeReport()">←</div>
+            <div class="report-date" id="reportDate">29 нояб., 13:24</div>
+        </div>
+        <div class="theme-btn" onclick="toggleThemePicker(event)">🎨</div>
+        
+        <div class="theme-picker" id="themePicker">
+            <div class="theme-option active" data-theme="theme-strava" data-map="map-dark"><div class="theme-dot" style="background:#fc5200;"></div> Strava</div>
+            <div class="theme-option" data-theme="theme-apple" data-map="map-light"><div class="theme-dot" style="background:#ff2d55;"></div> Apple Fitness</div>
+            <div class="theme-option" data-theme="theme-garmin" data-map="map-dark"><div class="theme-dot" style="background:#00b0ff;"></div> Garmin</div>
+            <div class="theme-option" data-theme="theme-nike" data-map="map-dark"><div class="theme-dot" style="background:#ccff00;"></div> Nike Run Club</div>
+            <div class="theme-option" data-theme="theme-adidas" data-map="map-light"><div class="theme-dot" style="background:#000;"></div> Adidas</div>
+            <div class="theme-option" data-theme="theme-whoop" data-map="map-dark"><div class="theme-dot" style="background:#00ff88;"></div> WHOOP</div>
+            <div class="theme-option" data-theme="theme-peloton" data-map="map-dark"><div class="theme-dot" style="background:#df1c44;"></div> Peloton</div>
+            <div class="theme-option" data-theme="theme-luxury" data-map="map-dark"><div class="theme-dot" style="background:#d4af37;"></div> Luxury Gold</div>
+            <div class="theme-option" data-theme="theme-retro" data-map="map-light"><div class="theme-dot" style="background:#d65b38;"></div> Retro Paper</div>
+            <div class="theme-option" data-theme="theme-cyber" data-map="map-dark"><div class="theme-dot" style="background:#f39c12;"></div> Cyberpunk</div>
+        </div>
+    </div>
+    
+    <div class="report-map-container map-dark" id="reportMapContainer">
+        <div id="reportMap"></div>
+    </div>
+
+    <div class="report-content">
+        <div class="report-stats">
+            <div class="report-stat">
+                <div class="val" id="repDist">0,00</div>
+                <div class="lbl">Дистанция (км)</div>
+            </div>
+            <div class="report-stat">
+                <div class="val" id="repTime">00:00</div>
+                <div class="lbl">Время</div>
+            </div>
+            <div class="report-stat">
+                <div class="val" id="repPace">00:00</div>
+                <div class="lbl">Темп (мин/км)</div>
+            </div>
+        </div>
+
+        <div class="report-details">
+            <div class="detail-row">
+                <div class="lbl-group"><span class="icon">⏱</span> Время в движении</div>
+                <div class="val-group" id="repMovingTime">00:00</div>
+            </div>
+            <div class="detail-row">
+                <div class="lbl-group"><span class="icon">🔥</span> Калории</div>
+                <div class="val-group" id="repKcal">0 Ккал</div>
+            </div>
+            <div class="detail-row">
+                <div class="lbl-group"><span class="icon">⚡</span> Ср. скорость</div>
+                <div class="val-group" id="repSpeed">0,00 км/ч</div>
+            </div>
+            <div class="detail-row">
+                <div class="lbl-group"><span class="icon">⛰️</span> Набор высоты</div>
+                <div class="val-group" id="repElev">0 м.</div>
+            </div>
+            
+            <div class="load-container">
+                <div class="load-label"><span>Низкая нагрузка</span> <span id="repLowLoad">0 мин.</span></div>
+                <div class="load-bar-container"><div class="load-bar low" id="barLow" style="flex: 0;"></div><div class="load-bar" style="flex: 1;"></div></div>
+                
+                <div class="load-label" style="margin-top: 10px;"><span>Средняя нагрузка</span> <span id="repMedLoad">0 мин.</span></div>
+                <div class="load-bar-container"><div class="load-bar med" id="barMed" style="flex: 0;"></div><div class="load-bar" style="flex: 1;"></div></div>
+
+                <div class="load-label" style="margin-top: 10px;"><span>Высокая нагрузка</span> <span id="repHighLoad">0 мин.</span></div>
+                <div class="load-bar-container"><div class="load-bar high" id="barHigh" style="flex: 0;"></div><div class="load-bar" style="flex: 1;"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="report-bottom-nav">
+        <div class="nav-item" onclick="saveRun()" style="font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--r-accent);">💾 Сохранить в историю</div>
+    </div>
+</div>
+
+<!-- ЭКРАН ИСТОРИИ -->
+<div class="history-modal" id="historyModal">
+    <div class="history-header">
+        <div class="back-btn" onclick="closeHistory()">←</div>
+        <div style="font-size: 18px; font-weight: 700;">История пробежек</div>
+    </div>
+    <div class="history-list" id="historyList">
+        <!-- Сюда будут добавляться карточки -->
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Регистрация Service Worker для PWA (офлайн-режим)
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed', err));
+        });
+    }
+
+    const MAP_CENTER = [52.2869, 104.2806]; 
+    const DEFAULT_RUN_PACE = 6.5;   
+    const DEFAULT_WALK_PACE = 12.0; 
+    
+    const map = L.map('map', { zoomControl: false }).setView(MAP_CENTER, 14);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+    let reportMap = null;
+    let waypoints = []; 
+    let routeLine = null; 
+    let markers = [];
+    let routeDistance = 0;
+    let routeCoords = [];
+    
+    let currentMode = 'free';
+    let stadiumInputMode = 'auto';
+    let currentRunPace = DEFAULT_RUN_PACE;
+    let manualStadiumPoints = [];
+
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    document.getElementById('startTime').value = now.toISOString().slice(0, 16);
+
+    function switchMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.tab').forEach((t, i) => {
+            t.classList.toggle('active', (i === 0 && mode === 'free') || (i === 1 && mode === 'stadium'));
+        });
+        document.querySelectorAll('.mode-content').forEach(c => c.classList.remove('active'));
+        document.getElementById('mode-' + mode).classList.add('active');
+        clearAll();
+    }
+
+    function toggleStadiumInput() {
+        stadiumInputMode = stadiumInputMode === 'auto' ? 'manual' : 'auto';
+        document.getElementById('stadium-auto-controls').style.display = stadiumInputMode === 'auto' ? 'block' : 'none';
+        document.getElementById('stadium-manual-controls').style.display = stadiumInputMode === 'manual' ? 'block' : 'none';
+        document.getElementById('toggle-manual-btn').textContent = stadiumInputMode === 'auto' ? 'Нарисовать вручную' : 'Вернуться к авто-фигурам';
+        
+        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+        manualStadiumPoints = [];
+        routeDistance = 0;
+        recalculateMetrics();
+    }
+
+    document.getElementById('manualPaceInput').addEventListener('input', function(e) {
+        const val = e.target.value.trim();
+        if (!val) { currentRunPace = DEFAULT_RUN_PACE; recalculateMetrics(); return; }
+        let parts = val.replace('.', ':').split(':');
+        let mins = parseInt(parts[0]) || 0;
+        let secs = parseInt(parts[1]) || 0;
+        currentRunPace = (mins === 0 && secs === 0) ? DEFAULT_RUN_PACE : mins + (secs / 60);
+        recalculateMetrics();
+    });
+
+    map.on('click', function(e) {
+        if (currentMode === 'free') {
+            waypoints.push([e.latlng.lat, e.latlng.lng]);
+            redrawMarkers();
+            updateStatus('Точек: ' + waypoints.length);
+        } else if (currentMode === 'stadium') {
+            if (stadiumInputMode === 'auto') {
+                startStadiumMode(e.latlng.lat, e.latlng.lng);
+            } else {
+                manualStadiumPoints.push([e.latlng.lat, e.latlng.lng]);
+                if (manualStadiumPoints.length === 1) {
+                    if (routeLine) map.removeLayer(routeLine);
+                    routeLine = L.polyline(manualStadiumPoints, { color: '#3b82f6', weight: 4 }).addTo(map);
+                } else {
+                    routeLine.setLatLngs(manualStadiumPoints);
+                }
+                updateStatus('Точек контура: ' + manualStadiumPoints.length);
+            }
+        }
+    });
+
+    function redrawMarkers() {
+        markers.forEach(m => map.removeLayer(m));
+        markers = [];
+        waypoints.forEach((wp) => {
+            const marker = L.circleMarker(wp, {
+                radius: 8, color: '#fff', fillColor: '#3b82f6', fillOpacity: 1, weight: 3
+            }).addTo(map);
+            markers.push(marker);
+        });
+    }
+
+    async function buildFreeRoute() {
+        if (waypoints.length < 2) { alert('Поставьте минимум 2 точки.'); return; }
+        document.getElementById('loading').classList.add('visible');
+        updateStatus('Синхронизация…');
+
+        const coords = waypoints.map(wp => `${wp[1]},${wp[0]}`).join(';');
+        const url = `https://router.project-osrm.org/route/v1/foot/${coords}?overview=full&geometries=geojson`;
+
+        try {
+            const resp = await fetch(url);
+            const data = await resp.json();
+            if (data.code !== 'Ok' || !data.routes || !data.routes[0]) throw new Error('Ошибка OSRM');
+
+            const route = data.routes[0];
+            routeDistance = route.distance;
+            routeCoords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+
+            if (routeLine) map.removeLayer(routeLine);
+            routeLine = L.polyline(routeCoords, { color: '#3b82f6', weight: 6, opacity: 1 }).addTo(map);
+            map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+            
+            recalculateMetrics();
+            updateStatus('Маршрут готов');
+        } catch (err) {
+            alert('Ошибка: ' + err.message);
+        } finally {
+            document.getElementById('loading').classList.remove('visible');
+        }
+    }
+
+    function startStadiumMode(lat, lng) {
+        if (!lat || !lng) return;
+        document.getElementById('loading').classList.add('visible');
+        updateStatus('Генерация…');
+
+        const lengthM = parseInt(document.getElementById('stadiumLength').value);
+        const shape = document.getElementById('stadiumShape').value;
+
+        let points = [];
+        const numPoints = 100;
+        const latK = 111320; 
+        const lngK = 111320 * Math.cos(lat * Math.PI / 180);
+
+        if (shape === 'circle') {
+            const radiusM = lengthM / (2 * Math.PI); 
+            for (let i = 0; i <= numPoints; i++) {
+                const angle = (i / numPoints) * 2 * Math.PI;
+                points.push([lat + (radiusM * Math.cos(angle)) / latK, lng + (radiusM * Math.sin(angle)) / lngK]);
+            }
+        } 
+        else if (shape === 'square') {
+            const sideM = lengthM / 4;
+            const dLat = (sideM / 2) / latK, dLng = (sideM / 2) / lngK;
+            points = [[lat + dLat, lng - dLng], [lat + dLat, lng + dLng], [lat - dLat, lng + dLng], [lat - dLat, lng - dLng], [lat + dLat, lng - dLng]];
+        }
+        else if (shape === 'rect') {
+            const sideSmallM = lengthM / 6, sideLargeM = lengthM / 3;
+            const dLat = (sideSmallM / 2) / latK, dLng = (sideLargeM / 2) / lngK;
+            points = [[lat + dLat, lng - dLng], [lat + dLat, lng + dLng], [lat - dLat, lng + dLng], [lat - dLat, lng - dLng], [lat + dLat, lng - dLng]];
+        }
+        else if (shape === 'oval') {
+            const denominator = Math.PI * (9 - Math.sqrt(35)); 
+            const bM = lengthM / denominator, aM = bM * 2;
+            for (let i = 0; i <= numPoints; i++) {
+                const angle = (i / numPoints) * 2 * Math.PI;
+                points.push([lat + (bM * Math.sin(angle)) / latK, lng + (aM * Math.cos(angle)) / lngK]);
+            }
+        }
+
+        manualStadiumPoints = points;
+        routeCoords = points;
+        routeDistance = lengthM; 
+        
+        updateStadiumMap(points, lat, lng);
+        recalculateMetrics();
+        updateStatus('Фигура готова');
+        document.getElementById('loading').classList.remove('visible');
+    }
+
+    function finishManualStadium() {
+        if (manualStadiumPoints.length < 3) {
+            alert('Нужно поставить хотя бы 3 точки.');
+            return;
+        }
+
+        if (manualStadiumPoints[0][0] !== manualStadiumPoints[manualStadiumPoints.length-1][0] || 
+            manualStadiumPoints[0][1] !== manualStadiumPoints[manualStadiumPoints.length-1][1]) {
+            manualStadiumPoints.push(manualStadiumPoints[0]);
+        }
+
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = L.polyline(manualStadiumPoints, { color: '#3b82f6', weight: 6, opacity: 1 }).addTo(map);
+        
+        let totalDist = 0;
+        for (let i = 1; i < manualStadiumPoints.length; i++) {
+            totalDist += map.distance(manualStadiumPoints[i-1], manualStadiumPoints[i]);
+        }
+        
+        routeCoords = manualStadiumPoints;
+        routeDistance = totalDist;
+        
+        recalculateMetrics();
+        updateStatus(`Круг = ${Math.round(totalDist)} м`);
+        
+        map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+    }
+
+    function undoStadiumPoint() {
+        if (manualStadiumPoints.length > 0) {
+            manualStadiumPoints.pop();
+            if (routeLine) routeLine.setLatLngs(manualStadiumPoints);
+        }
+    }
+
+    function updateStadiumMap(points, centerLat, centerLng) {
+        if (routeLine) map.removeLayer(routeLine);
+        routeLine = L.polyline(points, { color: '#3b82f6', weight: 6, opacity: 1, dashArray: '5, 10' }).addTo(map);
+        
+        if (markers.length > 0) markers.forEach(m => map.removeLayer(m));
+        markers = [];
+        const centerMarker = L.circleMarker([centerLat, centerLng], { radius: 4, color: '#fff', fillColor: '#ef4444', fillOpacity: 1, weight: 2 }).addTo(map);
+        markers.push(centerMarker);
+        
+        map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+    }
+
+    function recalculateMetrics() {
+        const laps = parseInt(document.getElementById('stadiumLaps').value) || 1;
+        const totalDistanceM = currentMode === 'stadium' ? routeDistance * laps : routeDistance;
+        
+        const distKm = totalDistanceM / 1000;
+        document.getElementById('distValue').textContent = distKm.toFixed(2);
+        
+        if (distKm <= 0) {
+            document.getElementById('timeValue').textContent = '0:00';
+            document.getElementById('paceValue').textContent = '--:--';
+            return;
+        }
+
+        const walkPct = Math.min(100, Math.max(0, parseFloat(document.getElementById('walkPercent').value) || 0)) / 100;
+        const runPct = 1 - walkPct;
+
+        const totalMinutes = (distKm * runPct * currentRunPace) + (distKm * walkPct * DEFAULT_WALK_PACE);
+        const totalSec = Math.round(totalMinutes * 60);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+
+        document.getElementById('timeValue').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+
+        const paceMinPerKm = totalMinutes / distKm;
+        const paceMin = Math.floor(paceMinPerKm);
+        const paceSec = Math.round((paceMinPerKm - paceMin) * 60);
+        document.getElementById('paceValue').textContent = `${paceMin}:${paceSec.toString().padStart(2, '0')}`;
+    }
+
+    function updateStatus(text) { document.getElementById('statusBadge').textContent = text; }
+    document.getElementById('walkPercent').addEventListener('input', recalculateMetrics);
+    document.getElementById('stadiumLaps').addEventListener('input', recalculateMetrics);
+
+    function toggleThemePicker(event) {
+        event.stopPropagation();
+        document.getElementById('themePicker').classList.toggle('visible');
+    }
+
+    document.addEventListener('click', function(e) {
+        const picker = document.getElementById('themePicker');
+        if (picker.classList.contains('visible') && !picker.contains(e.target) && !e.target.closest('.theme-btn')) {
+            picker.classList.remove('visible');
+        }
+    });
+
+    document.querySelectorAll('.theme-option').forEach(option => {
+        option.addEventListener('click', function() {
+            const themeClass = this.getAttribute('data-theme');
+            const mapClass = this.getAttribute('data-map');
+            const modal = document.getElementById('reportModal');
+            const mapContainer = document.getElementById('reportMapContainer');
+            
+            const allThemes = ['theme-strava','theme-apple','theme-garmin','theme-nike','theme-adidas','theme-whoop','theme-peloton','theme-luxury','theme-retro','theme-cyber'];
+            modal.classList.remove(...allThemes);
+            modal.classList.add(themeClass);
+            
+            mapContainer.classList.remove('map-light', 'map-dark');
+            mapContainer.classList.add(mapClass);
+
+            document.querySelectorAll('.theme-option').forEach(el => el.classList.remove('active'));
+            this.classList.add('active');
+            
+            document.getElementById('themePicker').classList.remove('visible');
+            if (reportMap) setTimeout(() => reportMap.invalidateSize(), 100);
+        });
+    });
+
+    // Данные текущего отчета для сохранения
+    let currentReportData = {};
+
+    function openReport() {
+        if (routeDistance <= 0) { alert('Сначала постройте маршрут.'); return; }
+        
+        document.getElementById('reportModal').classList.add('open');
+
+        const startVal = document.getElementById('startTime').value;
+        const startDate = startVal ? new Date(startVal) : new Date();
+        const months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+        const dateStr = `${startDate.getDate()} ${months[startDate.getMonth()]}., ${startDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+        document.getElementById('reportDate').textContent = dateStr;
+
+        const laps = parseInt(document.getElementById('stadiumLaps').value) || 1;
+        const totalDistanceM = currentMode === 'stadium' ? routeDistance * laps : routeDistance;
+        const distKm = totalDistanceM / 1000;
+        
+        const walkPct = parseFloat(document.getElementById('walkPercent').value) || 0;
+        const totalMin = (distKm * (1 - walkPct/100) * currentRunPace) + (distKm * (walkPct/100) * DEFAULT_WALK_PACE);
+        
+        const totalSec = Math.round(totalMin * 60);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        
+        const paceMinPerKm = totalMin / distKm;
+        const paceMin = Math.floor(paceMinPerKm);
+        const paceSec = Math.round((paceMinPerKm - paceMin) * 60);
+        
+        document.getElementById('repDist').textContent = distKm.toFixed(2).replace('.', ',');
+        document.getElementById('repTime').textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        document.getElementById('repPace').textContent = `${paceMin.toString().padStart(2, '0')}:${paceSec.toString().padStart(2, '0')}`;
+
+        const movingSec = totalSec - Math.floor(Math.random() * 30) - 10;
+        const mMins = Math.floor(movingSec / 60);
+        const mSecs = movingSec % 60;
+        document.getElementById('repMovingTime').textContent = `${mMins.toString().padStart(2, '0')}:${mSecs.toString().padStart(2, '0')} мин.`;
+
+        document.getElementById('repKcal').textContent = `${Math.round(distKm * 65)} Ккал`;
+        document.getElementById('repSpeed').textContent = `${(distKm / (totalMin / 60)).toFixed(2).replace('.', ',')} км/ч`;
+        document.getElementById('repElev').textContent = `${Math.round(distKm * 15 + Math.random() * 20)} м.`;
+
+        const lowMin = Math.round(totalMin * 0.6);
+        const medMin = Math.round(totalMin * 0.3);
+        const highMin = Math.round(totalMin * 0.1);
+
+        document.getElementById('repLowLoad').textContent = `${lowMin} мин.`;
+        document.getElementById('repMedLoad').textContent = `${medMin} мин.`;
+        document.getElementById('repHighLoad').textContent = `${highMin} мин.`;
+
+        document.getElementById('barLow').style.flex = lowMin;
+        document.getElementById('barMed').style.flex = medMin;
+        document.getElementById('barHigh').style.flex = highMin;
+
+        // Сохраняем данные для истории
+        currentReportData = {
+            date: dateStr,
+            dist: distKm.toFixed(2).replace('.', ','),
+            time: `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`,
+            pace: `${paceMin.toString().padStart(2, '0')}:${paceSec.toString().padStart(2, '0')}`,
+            coords: routeCoords
+        };
+
+        setTimeout(() => {
+            if (!reportMap) {
+                reportMap = L.map('reportMap', { zoomControl: false, attributionControl: false }).setView(MAP_CENTER, 14);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(reportMap);
+            }
+            
+            reportMap.eachLayer((layer) => {
+                if (layer instanceof L.Polyline || layer instanceof L.CircleMarker) reportMap.removeLayer(layer);
+            });
+
+            if (routeCoords.length > 0) {
+                const poly = L.polyline(routeCoords, { color: '#3b82f6', weight: 5 }).addTo(reportMap);
+                L.circleMarker(routeCoords[0], { radius: 6, color: '#fff', fillColor: '#22c55e', fillOpacity: 1, weight: 2 }).addTo(reportMap);
+                L.circleMarker(routeCoords[routeCoords.length - 1], { radius: 6, color: '#fff', fillColor: '#ef4444', fillOpacity: 1, weight: 2 }).addTo(reportMap);
+                reportMap.fitBounds(poly.getBounds(), { padding: [30, 30] });
+            }
+            reportMap.invalidateSize();
+        }, 100);
+    }
+
+    function closeReport() {
+        document.getElementById('reportModal').classList.remove('open');
+    }
+
+    function undoPoint() {
+        if (currentMode !== 'free' || waypoints.length === 0) return;
+        waypoints.pop();
+        redrawMarkers();
+        if (waypoints.length < 2 && routeLine) {
+            map.removeLayer(routeLine); routeLine = null; routeDistance = 0; recalculateMetrics();
+        }
+        updateStatus('Точек: ' + waypoints.length);
+    }
+
+    function clearAll() {
+        waypoints = []; manualStadiumPoints = []; redrawMarkers();
+        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+        routeDistance = 0; routeCoords = [];
+        recalculateMetrics(); updateStatus('Сброшено');
+    }
+
+    // --- ЛОГИКА ИСТОРИИ (LocalStorage) ---
+    function saveRun() {
+        let history = JSON.parse(localStorage.getItem('pulse_history') || '[]');
+        currentReportData.id = Date.now(); // Уникальный ID
+        history.unshift(currentReportData); // Добавляем в начало
+        localStorage.setItem('pulse_history', JSON.stringify(history));
+        
+        alert('Пробежка сохранена в историю!');
+        closeReport();
+    }
+
+    function openHistory() {
+        document.getElementById('historyModal').classList.add('open');
+        renderHistory();
+    }
+
+    function closeHistory() {
+        document.getElementById('historyModal').classList.remove('open');
+    }
+
+    function renderHistory() {
+        const list = document.getElementById('historyList');
+        list.innerHTML = '';
+        let history = JSON.parse(localStorage.getItem('pulse_history') || '[]');
+
+        if (history.length === 0) {
+            list.innerHTML = '<div class="empty-history">Пока нет сохраненных пробежек.</div>';
+            return;
+        }
+
+        history.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'history-card';
+            card.onclick = () => loadFromHistory(item);
+            card.innerHTML = `
+                <div class="date">${item.date}</div>
+                <div class="stats">
+                    <span><b>${item.dist}</b> <i>км</i></span>
+                    <span><b>${item.time}</b> <i>время</i></span>
+                    <span><b>${item.pace}</b> <i>темп</i></span>
+                </div>
+            `;
+            list.appendChild(card);
+        });
+    }
+
+    function loadFromHistory(item) {
+        closeHistory();
+        // Восстанавливаем координаты и перестраиваем отчет
+        routeCoords = item.coords;
+        routeDistance = 1000; // Заглушка, так как реальная дистанция уже в item.dist
+        
+        // Заполняем данные отчета
+        document.getElementById('reportModal').classList.add('open');
+        document.getElementById('reportDate').textContent = item.date;
+        document.getElementById('repDist').textContent = item.dist;
+        document.getElementById('repTime').textContent = item.time;
+        document.getElementById('repPace').textContent = item.pace;
+        
+        // Перерисовываем карту в отчете
+        setTimeout(() => {
+            if (!reportMap) {
+                reportMap = L.map('reportMap', { zoomControl: false, attributionControl: false }).setView(MAP_CENTER, 14);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(reportMap);
+            }
+            reportMap.eachLayer((layer) => {
+                if (layer instanceof L.Polyline || layer instanceof L.CircleMarker) reportMap.removeLayer(layer);
+            });
+            if (item.coords.length > 0) {
+                const poly = L.polyline(item.coords, { color: '#3b82f6', weight: 5 }).addTo(reportMap);
+                L.circleMarker(item.coords[0], { radius: 6, color: '#fff', fillColor: '#22c55e', fillOpacity: 1, weight: 2 }).addTo(reportMap);
+                L.circleMarker(item.coords[item.coords.length - 1], { radius: 6, color: '#fff', fillColor: '#ef4444', fillOpacity: 1, weight: 2 }).addTo(reportMap);
+                reportMap.fitBounds(poly.getBounds(), { padding: [30, 30] });
+            }
+            reportMap.invalidateSize();
+        }, 100);
+    }
+</script>
+
+</body>
+</html>
