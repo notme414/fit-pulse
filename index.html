@@ -8,7 +8,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Pulse — Running & Tracking</title>
     
-    <!-- PWA Манифест -->
     <link rel="manifest" href="manifest.json">
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -182,8 +181,7 @@
         .nav-item { font-size: 24px; color: var(--r-text-muted); cursor: pointer; transition: color 0.2s; }
         .nav-item.active { color: var(--r-accent); }
 
-        /* ТЕМЫ ОТЧЕТА */
-        /* 1. STRAVA */
+        /* ТЕМЫ */
         .theme-strava { --r-bg: #121212; --r-panel: #1e1e1e; --r-text: #ffffff; --r-text-muted: #888; --r-border: #333; --r-accent: #fc5200; --r-load-low: #00e5ff; --r-load-med: #ffea00; --r-load-high: #ff3d00; background: var(--r-bg); font-family: 'JetBrains Mono', monospace; }
         .theme-strava .report-header { border-bottom: 1px solid var(--r-border); }
         .theme-strava .report-date { font-family: 'Inter', sans-serif; }
@@ -200,7 +198,6 @@
         .theme-strava .load-container { padding: 0 16px 16px; }
         .theme-strava .load-bar-container { height: 6px; border-radius: 0; }
 
-        /* 2. APPLE FITNESS */
         .theme-apple { --r-bg: #f2f2f7; --r-panel: #ffffff; --r-text: #000; --r-text-muted: #8e8e93; --r-border: #e5e5ea; --r-accent: #ff2d55; --r-load-low: #34c759; --r-load-med: #ffcc00; --r-load-high: #ff3b30; background: var(--r-bg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         .theme-apple .report-header { background: transparent; border-bottom: none; position: absolute; width: 100%; top: 0; text-shadow: 0 1px 3px rgba(255,255,255,0.8); }
         .theme-apple .report-map-container { border-radius: 0 0 32px 32px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
@@ -217,7 +214,6 @@
         .theme-apple .load-label { font-size: 13px; font-weight: 500; }
         .theme-apple .load-bar-container { height: 10px; border-radius: 5px; }
 
-        /* 3. GARMIN */
         .theme-garmin { --r-bg: #2b2b2b; --r-panel: #333333; --r-text: #e0e0e0; --r-text-muted: #999; --r-border: #444; --r-accent: #00b0ff; --r-load-low: #00e676; --r-load-med: #ffc400; --r-load-high: #ff1744; background: var(--r-bg); font-family: 'Inter', sans-serif; }
         .theme-garmin .report-header { border-bottom: 2px solid var(--r-accent); }
         .theme-garmin .report-stats { display: flex; flex-direction: column; gap: 0; padding: 0; background: transparent; border-bottom: 2px solid var(--r-border); }
@@ -234,7 +230,6 @@
         .theme-garmin .load-label { text-transform: uppercase; font-size: 11px; }
         .theme-garmin .load-bar-container { height: 4px; border-radius: 0; }
 
-        /* 4. NIKE RUN CLUB */
         .theme-nike { --r-bg: #000; --r-panel: #111; --r-text: #fff; --r-text-muted: #666; --r-border: #222; --r-accent: #ccff00; --r-load-low: #ccff00; --r-load-med: #fff; --r-load-high: #ff0000; background: var(--r-bg); font-family: 'Oswald', sans-serif; text-transform: uppercase; }
         .theme-nike .report-header { border-bottom: 1px solid var(--r-border); font-family: 'Inter', sans-serif; text-transform: none; }
         .theme-nike .report-stats { display: grid; grid-template-columns: 1fr 1fr; padding: 20px; gap: 20px; }
@@ -250,7 +245,6 @@
         .theme-nike .load-label { font-size: 11px; letter-spacing: 1px; }
         .theme-nike .load-bar-container { height: 2px; background: #222; }
 
-        /* 5. ADIDAS */
         .theme-adidas { --r-bg: #f6f6f6; --r-panel: #fff; --r-text: #000; --r-text-muted: #777; --r-border: #ddd; --r-accent: #000; --r-load-low: #000; --r-load-med: #888; --r-load-high: #ccc; background: var(--r-bg); font-family: 'Inter', sans-serif; }
         .theme-adidas .report-header { border-bottom: 1px solid var(--r-border); }
         .theme-adidas .report-stats { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-bottom: 1px solid var(--r-border); background: transparent; }
@@ -265,7 +259,6 @@
         .theme-adidas .load-label { text-transform: uppercase; font-weight: 700; font-size: 11px; }
         .theme-adidas .load-bar-container { height: 2px; background: #ddd; border-radius: 0; }
 
-        /* 6. WHOOP */
         .theme-whoop { --r-bg: #0a0a0a; --r-panel: #121212; --r-text: #fff; --r-text-muted: #555; --r-border: #222; --r-accent: #00ff88; --r-load-low: #00ff88; --r-load-med: #ffb300; --r-load-high: #ff3d00; background: var(--r-bg); font-family: 'Roboto Condensed', sans-serif; }
         .theme-whoop .report-header { border-bottom: none; }
         .theme-whoop .report-stats { display: flex; justify-content: space-between; padding: 20px; background: var(--r-panel); border-radius: 20px; margin: 16px; border: 1px solid var(--r-border); }
@@ -280,7 +273,6 @@
         .theme-whoop .load-label { font-size: 13px; font-weight: 700; }
         .theme-whoop .load-bar-container { height: 8px; border-radius: 4px; background: #222; }
 
-        /* 7. PELOTON */
         .theme-peloton { --r-bg: #111; --r-panel: #181818; --r-text: #fff; --r-text-muted: #888; --r-border: #333; --r-accent: #df1c44; --r-load-low: #00a8e8; --r-load-med: #df1c44; --r-load-high: #ff4d4d; background: var(--r-bg); font-family: 'Inter', sans-serif; }
         .theme-peloton .report-header { border-bottom: 1px solid var(--r-border); }
         .theme-peloton .report-stats { display: flex; flex-direction: column; padding: 20px; gap: 10px; background: var(--r-panel); margin: 16px; border-radius: 12px; border: 1px solid var(--r-border); }
@@ -297,7 +289,6 @@
         .theme-peloton .load-label { font-size: 11px; font-weight: 700; text-transform: uppercase; }
         .theme-peloton .load-bar-container { height: 6px; border-radius: 3px; }
 
-        /* 8. LUXURY GOLD */
         .theme-luxury { --r-bg: #1a1a1a; --r-panel: #222; --r-text: #d4af37; --r-text-muted: #888; --r-border: #444; --r-accent: #d4af37; --r-load-low: #d4af37; --r-load-med: #8a6d1f; --r-load-high: #4a3b10; background: var(--r-bg); font-family: 'Playfair Display', serif; }
         .theme-luxury .report-header { border-bottom: 1px solid var(--r-border); }
         .theme-luxury .report-date { font-family: 'Inter', sans-serif; color: #fff; }
@@ -313,7 +304,6 @@
         .theme-luxury .load-label { font-family: 'Inter', sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
         .theme-luxury .load-bar-container { height: 2px; background: #333; }
 
-        /* 9. RETRO PAPER */
         .theme-retro { --r-bg: #e8e2d5; --r-panel: #e8e2d5; --r-text: #2c2c2c; --r-text-muted: #6b6b6b; --r-border: #2c2c2c; --r-accent: #d65b38; --r-load-low: #4a7c59; --r-load-med: #d65b38; --r-load-high: #2c2c2c; background: var(--r-bg); font-family: 'Courier New', monospace; }
         .theme-retro .report-header { border-bottom: 2px dashed var(--r-border); }
         .theme-retro .report-stats { display: flex; flex-direction: column; gap: 16px; padding: 20px; background: transparent; border-bottom: 2px dashed var(--r-border); }
@@ -329,7 +319,6 @@
         .theme-retro .load-label { font-size: 12px; font-weight: 700; text-transform: uppercase; }
         .theme-retro .load-bar-container { height: 6px; border-radius: 0; border: 1px solid #2c2c2c; }
 
-        /* 10. CYBERPUNK */
         .theme-cyber { --r-bg: #0b0c10; --r-panel: #1f2833; --r-text: #66fcf1; --r-text-muted: #45a29e; --r-border: #45a29e; --r-accent: #f39c12; --r-load-low: #66fcf1; --r-load-med: #f39c12; --r-load-high: #e74c3c; background: var(--r-bg); font-family: 'JetBrains Mono', monospace; }
         .theme-cyber .report-header { border-bottom: 2px solid var(--r-accent); background: #000; }
         .theme-cyber .report-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 20px; background: transparent; }
@@ -386,9 +375,11 @@
         <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5c-2.5 0-4.5-2-4.5-4.5s2-4.5 4.5-4.5c1.4 0 2.6.6 3.4 1.6L12 10.5v4l2.4 1.4c-.8 1-2 1.6-3.4 1.6z"/></svg>
         PULSE
     </h1>
-    <span class="badge" onclick="openHistory()">📂 История</span>
+    <!-- ИСПРАВЛЕНО: Кнопка истории -->
+    <span class="badge" onclick="openHistory()" style="cursor: pointer;">📂 История</span>
 </div>
 
+<!-- ... остальной HTML без изменений ... -->
 <div id="map-container">
     <div id="map"></div>
     <div class="loading" id="loading"><span>⏳</span> Синхронизация…</div>
@@ -586,10 +577,12 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-    // Регистрация Service Worker для PWA (офлайн-режим)
+    // 1. Принудительное обновление Service Worker
     if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed', err));
+        navigator.serviceWorker.getRegistrations().then(function(registrations) {
+            for(let registration of registrations) {
+                registration.unregister();
+            }
         });
     }
 
@@ -874,7 +867,6 @@
         });
     });
 
-    // Данные текущего отчета для сохранения
     let currentReportData = {};
 
     function openReport() {
@@ -928,7 +920,6 @@
         document.getElementById('barMed').style.flex = medMin;
         document.getElementById('barHigh').style.flex = highMin;
 
-        // Сохраняем данные для истории
         currentReportData = {
             date: dateStr,
             dist: distKm.toFixed(2).replace('.', ','),
@@ -978,11 +969,10 @@
         recalculateMetrics(); updateStatus('Сброшено');
     }
 
-    // --- ЛОГИКА ИСТОРИИ (LocalStorage) ---
     function saveRun() {
         let history = JSON.parse(localStorage.getItem('pulse_history') || '[]');
-        currentReportData.id = Date.now(); // Уникальный ID
-        history.unshift(currentReportData); // Добавляем в начало
+        currentReportData.id = Date.now();
+        history.unshift(currentReportData);
         localStorage.setItem('pulse_history', JSON.stringify(history));
         
         alert('Пробежка сохранена в историю!');
@@ -1026,31 +1016,27 @@
         });
     }
 
-    // НОВАЯ ФУНКЦИЯ УДАЛЕНИЯ
     function deleteRun(event, id) {
-        event.stopPropagation(); // Чтобы не открывался отчет при клике на корзину
+        event.stopPropagation();
         if (confirm('Удалить эту пробежку из истории?')) {
             let history = JSON.parse(localStorage.getItem('pulse_history') || '[]');
-            history = history.filter(run => run.id !== id); // Оставляем все, кроме удаляемой
+            history = history.filter(run => run.id !== id);
             localStorage.setItem('pulse_history', JSON.stringify(history));
-            renderHistory(); // Обновляем список на экране
+            renderHistory();
         }
     }
 
     function loadFromHistory(item) {
         closeHistory();
-        // Восстанавливаем координаты и перестраиваем отчет
         routeCoords = item.coords;
-        routeDistance = 1000; // Заглушка, так как реальная дистанция уже в item.dist
+        routeDistance = 1000;
         
-        // Заполняем данные отчета
         document.getElementById('reportModal').classList.add('open');
         document.getElementById('reportDate').textContent = item.date;
         document.getElementById('repDist').textContent = item.dist;
         document.getElementById('repTime').textContent = item.time;
         document.getElementById('repPace').textContent = item.pace;
         
-        // Перерисовываем карту в отчете
         setTimeout(() => {
             if (!reportMap) {
                 reportMap = L.map('reportMap', { zoomControl: false, attributionControl: false }).setView(MAP_CENTER, 14);
